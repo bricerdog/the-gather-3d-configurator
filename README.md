@@ -1,12 +1,13 @@
 # The Gather — modular desktop tech organizer
 
-Interactive first-pass 3D concept translated from Sophia's notebook sketches.
+Interactive 3D concept translated from Sophia's notebook sketches and the mid-century leather magazine-holder reference.
 
 ## Included
 
 - Rotatable, zoomable product model with perspective, front, side, and top views
+- Open chrome U-frame with a continuous suspended leather sling, rounded low point, and leather folded around both top rails
 - Oxblood, saddle, black, and mushroom leather finishes
-- Six independently removable modules:
+- Six independently removable modules, with the primary pockets hanging inside the cavity from leather rail loops:
   - Phone pocket
   - Tablet / laptop sleeve
   - Earbuds + watch stack

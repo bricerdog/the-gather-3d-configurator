@@ -111,8 +111,8 @@ function makeLeatherGrain() {
 
 const leatherGrain = makeLeatherGrain();
 const leatherMaterials = [];
-const leather = new THREE.MeshPhysicalMaterial({ color: 0x741f2d, roughness: .7, metalness: 0, clearcoat: .1, clearcoatRoughness: .78, bumpMap: leatherGrain, bumpScale: .055, roughnessMap: leatherGrain });
-const leatherEdge = new THREE.MeshStandardMaterial({ color: 0x3c0e17, roughness: .86, bumpMap: leatherGrain, bumpScale: .035 });
+const leather = new THREE.MeshPhysicalMaterial({ color: 0x681b27, roughness: .86, metalness: 0, clearcoat: .025, clearcoatRoughness: .95, bumpMap: leatherGrain, bumpScale: .085, roughnessMap: leatherGrain, sheen: .08, sheenRoughness: .95 });
+const leatherEdge = new THREE.MeshStandardMaterial({ color: 0x3c0e17, roughness: .94, bumpMap: leatherGrain, bumpScale: .055 });
 leatherMaterials.push(leather, leatherEdge);
 const chrome = new THREE.MeshPhysicalMaterial({ color: 0xf5f7f8, roughness: .14, metalness: .92, clearcoat: 1, clearcoatRoughness: .05, envMapIntensity: 1.45 });
 const darkMetal = new THREE.MeshStandardMaterial({ color: 0x2b2927, roughness: .28, metalness: .82 });
@@ -157,25 +157,13 @@ function cylinderBetween(a, b, radius, material, radial = 20) {
 function roundedFrameAt(x) {
   const group = new THREE.Group();
   group.name = 'Chrome end frame';
-  const yTop = 5.5, yBottom = -5.1, zFront = 3.65, zBack = -3.65, r = 1.18;
-  const points = [];
-  const pushArc = (cy, cz, start, end) => {
-    for (let i = 0; i <= 7; i++) {
-      const a = THREE.MathUtils.lerp(start, end, i / 7);
-      points.push(new THREE.Vector3(x, cy + Math.sin(a) * r, cz + Math.cos(a) * r));
-    }
-  };
-  points.push(new THREE.Vector3(x, yTop, zBack + r));
-  points.push(new THREE.Vector3(x, yTop, zFront - r));
-  pushArc(yTop - r, zFront - r, Math.PI / 2, 0);
-  points.push(new THREE.Vector3(x, yBottom + r, zFront));
-  pushArc(yBottom + r, zFront - r, 0, -Math.PI / 2);
-  points.push(new THREE.Vector3(x, yBottom, zBack + r));
-  pushArc(yBottom + r, zBack + r, -Math.PI / 2, -Math.PI);
-  points.push(new THREE.Vector3(x, yTop - r, zBack));
-  pushArc(yTop - r, zBack + r, Math.PI, Math.PI / 2);
-  const curve = new THREE.CatmullRomCurve3(points, true, 'centripetal');
-  const tube = shadow(new THREE.Mesh(new THREE.TubeGeometry(curve, 180, .22, 18, true), chrome));
+  const points = [
+    [5.55, 2.5], [3.4, 2.62], [.2, 2.72], [-3.65, 2.72],
+    [-4.65, 2.45], [-5.02, 1.65], [-5.06, 0], [-5.02, -1.65],
+    [-4.65, -2.45], [-3.65, -2.72], [.2, -2.72], [3.4, -2.62], [5.55, -2.5],
+  ].map(([y,z]) => new THREE.Vector3(x,y,z));
+  const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
+  const tube = shadow(new THREE.Mesh(new THREE.TubeGeometry(curve, 160, .2, 18, false), chrome));
   group.add(tube);
   return group;
 }
@@ -186,39 +174,73 @@ frame.add(roundedFrameAt(-7.75), roundedFrameAt(7.75));
 [
   [[-7.75, 5.5, 2.45], [7.75, 5.5, 2.45]],
   [[-7.75, 5.5, -2.45], [7.75, 5.5, -2.45]],
-  [[-7.75, -5.1, 2.45], [7.75, -5.1, 2.45]],
-  [[-7.75, -5.1, -2.45], [7.75, -5.1, -2.45]],
 ].forEach(([a,b]) => frame.add(cylinderBetween(a,b,.18,chrome)));
 product.add(frame);
 
 const basket = new THREE.Group();
-basket.name = 'Leather basket';
-function sidePanel(z, front = true) {
-  const shape = new THREE.Shape();
-  shape.moveTo(-7.25, 4.75);
-  shape.lineTo(7.25, 4.75);
-  shape.lineTo(6.7, -3.65);
-  shape.quadraticCurveTo(0, -5.15, -6.7, -3.65);
-  shape.closePath();
-  const panel = shadow(new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: .16, bevelEnabled: true, bevelSize: .1, bevelThickness: .08, bevelSegments: 2, curveSegments: 12 }), leather));
-  panel.position.z = z;
-  if (!front) panel.rotation.y = Math.PI;
-  return panel;
-}
-basket.add(sidePanel(2.82), sidePanel(-2.82, false));
-const liner = roundedBox(13.6, .42, 5.3, .3, inner);
-liner.position.y = -4.25;
-basket.add(liner);
-const gussetL = roundedBox(.24, 8.5, 5.25, .18, leatherEdge);
-gussetL.position.set(-6.9, .2, 0);
-const gussetR = gussetL.clone();
-gussetR.position.x = 6.9;
-basket.add(gussetL, gussetR);
+basket.name = 'Suspended leather sling';
 
-function seam(x1, y1, z1, x2, y2, z2) {
-  return cylinderBetween([x1,y1,z1],[x2,y2,z2],.035,new THREE.MeshStandardMaterial({ color:0xc26c79, roughness:.8 }),8);
+function createLeatherSling() {
+  const halfWidth = 6.95;
+  const acrossSegments = 14;
+  const profile = [
+    [4.98, 2.45], [3.85, 2.6], [1.6, 2.72], [-.9, 2.58],
+    [-2.7, 2.22], [-3.85, 1.55], [-4.48, .72], [-4.72, 0],
+    [-4.48, -.72], [-3.85, -1.55], [-2.7, -2.22], [-.9, -2.58],
+    [1.6, -2.72], [3.85, -2.6], [4.98, -2.45],
+  ];
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+  for (let ix = 0; ix <= acrossSegments; ix++) {
+    const u = ix / acrossSegments;
+    const x = THREE.MathUtils.lerp(-halfWidth, halfWidth, u);
+    const centerSag = .18 * (1 - Math.pow((x / halfWidth), 2));
+    profile.forEach(([y,z], ip) => {
+      const bottomInfluence = Math.sin((ip / (profile.length - 1)) * Math.PI);
+      positions.push(x, y - centerSag * bottomInfluence, z);
+      uvs.push(u, ip / (profile.length - 1));
+    });
+  }
+  const row = profile.length;
+  for (let ix = 0; ix < acrossSegments; ix++) {
+    for (let ip = 0; ip < row - 1; ip++) {
+      const a = ix * row + ip, b = (ix + 1) * row + ip;
+      indices.push(a,b,a+1,b,b+1,a+1);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  const slingMaterial = leather.clone();
+  slingMaterial.side = THREE.DoubleSide;
+  slingMaterial.roughness = .82;
+  const mesh = shadow(new THREE.Mesh(geometry, slingMaterial));
+  mesh.name = 'Soft continuous leather sling';
+  basket.add(mesh);
+
+  [-halfWidth, halfWidth].forEach(x => {
+    const edgeCurve = new THREE.CatmullRomCurve3(profile.map(([y,z]) => new THREE.Vector3(x,y,z)), false, 'centripetal');
+    basket.add(shadow(new THREE.Mesh(new THREE.TubeGeometry(edgeCurve, 100, .075, 8, false), leatherEdge)));
+  });
 }
-basket.add(seam(-6.75,4.52,3.02,6.75,4.52,3.02), seam(-6.75,4.52,-3.02,6.75,4.52,-3.02));
+createLeatherSling();
+
+function railWrap(x, z, width) {
+  const wrap = shadow(new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,width,28,1,true), leather));
+  wrap.rotation.z = Math.PI / 2;
+  wrap.position.set(x,5.5,z);
+  basket.add(wrap);
+  const flap = roundedBox(width,.78,.16,.12,leather);
+  flap.position.set(x,5.03,z + (z > 0 ? -.04 : .04));
+  basket.add(flap);
+  const seamLine = cylinderBetween([x-width/2+.16,4.72,z+(z>0?.1:-.1)],[x+width/2-.16,4.72,z+(z>0?.1:-.1)],.025,new THREE.MeshStandardMaterial({color:0xc36f77,roughness:.9}),6);
+  basket.add(seamLine);
+}
+[-4.45,4.45].forEach(x => { railWrap(x,2.45,4.5); railWrap(x,-2.45,4.5); });
+
 const basketVisualMaterials = [];
 basket.traverse(child => {
   if (!child.isMesh) return;
@@ -251,7 +273,7 @@ cordSystem.add(raceway);
 [-4.8, -1.6, 1.6, 4.8].forEach(x => {
   const grommet = new THREE.Mesh(new THREE.TorusGeometry(.25, .075, 10, 28), darkMetal);
   grommet.rotation.x = Math.PI / 2;
-  grommet.position.set(x, -4.48, 1.9);
+  grommet.position.set(x, -4.57, .48);
   cordSystem.add(grommet);
 });
 
@@ -268,11 +290,11 @@ cordSystem.add(entryFlap);
 });
 
 const routedCables = [
-  [[-4.65, .2, 2.72], [-4.7, -2.1, 2.35], [-4.8, -4.1, 1.9], [-4.15, -4.72, -.95]],
-  [[2.75, -.25, 2.72], [2.75, -2.5, 2.3], [1.6, -4.1, 1.9], [1.2, -4.72, -.95]],
-  [[0, 3.5, 2.7], [.4, 1.2, 2.25], [-1.6, -4.05, 1.9], [-1.15, -4.72, -.95]],
+  [[-4.85, 1.15, -1.78], [-4.75, -2.1, -1.45], [-4.8, -4.18, .42], [-4.15, -4.72, -.95]],
+  [[2.45, .55, -1.78], [2.5, -2.35, -1.4], [1.6, -4.18, .42], [1.2, -4.72, -.95]],
+  [[0, 3.45, 1.78], [.2, .8, 1.35], [-1.6, -4.12, .42], [-1.15, -4.72, -.95]],
   [[3.3, -4.18, -.2], [3.2, -4.58, -.65], [2.6, -4.72, -1.1]],
-  [[-4.2, -4.72, -1.1], [-6.3, -4.72, -1.5], [-7.4, -4.4, -3.15]],
+  [[-4.2, -4.72, -1.1], [-6.15, -4.55, -1.55], [-6.55, -3.5, -2.7]],
 ];
 routedCables.forEach((points, index) => {
   const cable = cableTube(points, index === 4 ? .085 : .06);
@@ -291,6 +313,7 @@ cordSystem.add(verticalSleeve);
   cordSystem.add(button);
 });
 product.add(cordSystem);
+cordSystem.visible = false;
 
 const modules = new Map();
 function registerModule(id, group, base, exploded) {
@@ -305,42 +328,55 @@ function registerModule(id, group, base, exploded) {
   product.add(group);
 }
 
-function pocket(width, height, depth, radius = .28) {
+function leatherPouch(width, height, depth) {
+  const shape = new THREE.Shape();
+  shape.moveTo(-width/2, height/2);
+  shape.lineTo(width/2, height/2);
+  shape.lineTo(width*.43, -height*.38);
+  shape.quadraticCurveTo(width*.34,-height/2,0,-height/2);
+  shape.quadraticCurveTo(-width*.34,-height/2,-width*.43,-height*.38);
+  shape.closePath();
+  const geometry = new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:true,bevelSegments:4,bevelSize:.09,bevelThickness:.06,curveSegments:16});
+  geometry.center();
+  return shadow(new THREE.Mesh(geometry,leather));
+}
+
+function hangingPocket(width, height, depth, insideDirection = 1) {
   const group = new THREE.Group();
-  const shell = roundedBox(width, height, depth, radius, leather);
-  shell.position.z = 0;
-  group.add(shell);
-  const lip = roundedBox(width * .86, .16, depth + .08, .08, leatherEdge);
-  lip.position.y = height * .36;
-  group.add(lip);
+  const body = leatherPouch(width,height,depth);
+  body.position.set(0,-height/2-.62,insideDirection*.52);
+  body.rotation.x = insideDirection * -.035;
+  group.add(body);
+  const opening = roundedBox(width*.86,.13,depth+.05,.06,inner);
+  opening.position.set(0,-.7,insideDirection*.52);
+  group.add(opening);
+  [-width*.3,width*.3].forEach(x => {
+    const loop = new THREE.Mesh(new THREE.CylinderGeometry(.31,.31,.78,24,1,true),leather);
+    loop.rotation.z = Math.PI/2;
+    loop.position.set(x,0,0);
+    group.add(shadow(loop));
+    const tab = roundedBox(.72,1.15,.15,.12,leather);
+    tab.position.set(x,-.5,insideDirection*.18);
+    group.add(tab);
+    const stitch = cylinderBetween([x-.26,-1.02,insideDirection*.28],[x+.26,-1.02,insideDirection*.28],.018,new THREE.MeshStandardMaterial({color:0xd17b83,roughness:.95}),6);
+    group.add(stitch);
+  });
   return group;
 }
 
-const phone = pocket(2.65, 5.05, .45, .34);
-const phoneDevice = roundedBox(2.18, 4.28, .22, .28, deviceMat);
-phoneDevice.position.set(0,.42,-.32);
-const phoneScreen = roundedBox(1.92,3.82,.035,.2,screenMat);
-phoneScreen.position.set(0,.42,-.46);
-phone.add(phoneDevice, phoneScreen);
-registerModule('phone', phone, [-4.65,-.15,3.25], [-4.65,.25,5.8]);
+const phone = hangingPocket(2.45,3.7,.28,1);
+registerModule('phone', phone, [-4.85,5.5,-2.45], [-4.85,6.1,-4.9]);
 
-const tablet = pocket(6.1, 6.75, .5, .42);
-const tabletDevice = roundedBox(5.35, 6.05, .25, .34, deviceMat);
-tabletDevice.position.set(0,.42,-.38);
-const tabletScreen = roundedBox(4.9,5.48,.04,.26,screenMat);
-tabletScreen.position.set(0,.42,-.54);
-tablet.add(tabletDevice,tabletScreen);
-registerModule('tablet', tablet, [2.75,-.4,3.22], [3.2,-.4,6.35]);
+const tablet = hangingPocket(5.3,5.25,.32,1);
+registerModule('tablet', tablet, [2.45,5.5,-2.45], [2.45,6.1,-5.15]);
 
 const smallTech = new THREE.Group();
 [-1,0,1].forEach((offset,index) => {
-  const mini = pocket(1.85,1.65,.42,.28);
-  mini.position.set(offset * 2.02,0,0);
-  const device = roundedBox(index === 1 ? 1.15 : 1.2, index === 1 ? .95 : 1.05,.18,.25, index === 1 ? screenMat : deviceMat);
-  device.position.set(offset * 2.02,.2,-.32);
-  smallTech.add(mini,device);
+  const mini = hangingPocket(1.65,index===1?2.05:1.75,.24,-1);
+  mini.position.set(offset*1.85,0,0);
+  smallTech.add(mini);
 });
-registerModule('small-tech',smallTech,[0,3.6,3.2],[0,4.9,6.1]);
+registerModule('small-tech',smallTech,[0,5.5,2.45],[0,6.1,4.95]);
 
 const wraps = new THREE.Group();
 [-4.6,-1.5,1.6,4.7].forEach((x,index) => {
@@ -383,12 +419,12 @@ ring.position.copy(pad.position).add(new THREE.Vector3(0,.1,0));
 charging.add(ring);
 const portCable = new THREE.CatmullRomCurve3([new THREE.Vector3(-2,-4.5,-1),new THREE.Vector3(-4,-4.8,-2.2),new THREE.Vector3(-7,-4.5,-3.2)]);
 charging.add(new THREE.Mesh(new THREE.TubeGeometry(portCable,60,.07,10,false),darkMetal));
-registerModule('charging',charging,[0,0,0],[0,-1.4,-1.2]);
+registerModule('charging',charging,[0,.15,0],[0,-1.3,-.8]);
 
 const dragProfiles = {
-  phone: { plane:'z', axes:['x','y'], limits:{ x:[-11,11], y:[-7,8] }, dock:{ x:[-7.2,7.2], y:[-4.6,4.9] } },
-  tablet: { plane:'z', axes:['x','y'], limits:{ x:[-11,11], y:[-7,8] }, dock:{ x:[-7.2,7.2], y:[-4.6,4.9] } },
-  'small-tech': { plane:'z', axes:['x','y'], limits:{ x:[-11,11], y:[-7,8] }, dock:{ x:[-7.2,7.2], y:[-4.6,4.9] } },
+  phone: { plane:'z', axes:['x','y'], limits:{ x:[-11,11], y:[-7,8] }, dock:{ x:[-7.2,7.2], y:[5,6] } },
+  tablet: { plane:'z', axes:['x','y'], limits:{ x:[-11,11], y:[-7,8] }, dock:{ x:[-7.2,7.2], y:[5,6] } },
+  'small-tech': { plane:'z', axes:['x','y'], limits:{ x:[-11,11], y:[-7,8] }, dock:{ x:[-7.2,7.2], y:[5,6] } },
   'cable-wraps': { plane:'y', axes:['x','z'], limits:{ x:[-10,10], z:[-7,7] }, dock:{ x:[-7.3,7.3], z:[-3.2,3.2] } },
   'headphone-hook': { plane:'x', axes:['y','z'], limits:{ y:[-7,8], z:[-7,7] }, dock:{ y:[-4.8,5.4], z:[-3.8,3.8] } },
   charging: { plane:'y', axes:['x','z'], limits:{ x:[-10,10], z:[-7,7] }, dock:{ x:[-6.7,6.7], z:[-2.8,2.8] } },
@@ -502,6 +538,8 @@ function setExploded(on) {
 }
 
 document.querySelectorAll('[data-module]').forEach(input => {
+  const initialGroup = modules.get(input.dataset.module);
+  if (initialGroup) initialGroup.visible = input.checked;
   input.addEventListener('change', () => {
     const group = modules.get(input.dataset.module);
     if (group) group.visible = input.checked;
@@ -538,6 +576,7 @@ document.querySelectorAll('.swatch').forEach(button => {
 document.getElementById('explode').addEventListener('change', event => setExploded(event.target.checked));
 document.getElementById('cord-view').addEventListener('change', event => {
   states.cordView = event.target.checked;
+  cordSystem.visible = states.cordView;
   basketVisualMaterials.forEach(material => {
     material.transparent = states.cordView;
     material.opacity = states.cordView ? .2 : (material.userData.baseOpacity ?? 1);
