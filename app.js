@@ -20,6 +20,32 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 
+function makeStudioEnvironment() {
+  const envCanvas = document.createElement('canvas');
+  envCanvas.width = 1024;
+  envCanvas.height = 512;
+  const ctx = envCanvas.getContext('2d');
+  const gradient = ctx.createLinearGradient(0, 0, 0, 512);
+  gradient.addColorStop(0, '#e9dfcf');
+  gradient.addColorStop(.32, '#675f58');
+  gradient.addColorStop(.62, '#25211e');
+  gradient.addColorStop(1, '#100f0e');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 1024, 512);
+  ctx.fillStyle = 'rgba(255,250,238,.9)';
+  ctx.fillRect(80, 70, 145, 300);
+  ctx.fillRect(760, 50, 70, 330);
+  ctx.fillStyle = 'rgba(158,188,220,.32)';
+  ctx.fillRect(900, 90, 95, 240);
+  const texture = new THREE.CanvasTexture(envCanvas);
+  texture.mapping = THREE.EquirectangularReflectionMapping;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromEquirectangular(texture).texture;
+  texture.dispose();
+  pmrem.dispose();
+}
+makeStudioEnvironment();
+
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 controls.dampingFactor = .065;
@@ -56,15 +82,45 @@ product.name = 'The Gather — modular desktop organizer';
 product.rotation.y = -.12;
 scene.add(product);
 
+function makeLeatherGrain() {
+  const size = 256;
+  const grainCanvas = document.createElement('canvas');
+  grainCanvas.width = grainCanvas.height = size;
+  const context = grainCanvas.getContext('2d');
+  const image = context.createImageData(size, size);
+  const data = image.data;
+  let seed = 937;
+  const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const pore = Math.pow(random(), 4) * 82;
+      const wave = Math.sin(x * .29 + Math.sin(y * .13) * 2.4) * 8;
+      const value = Math.max(55, Math.min(210, 132 + wave - pore + random() * 18));
+      const i = (y * size + x) * 4;
+      data[i] = data[i + 1] = data[i + 2] = value;
+      data[i + 3] = 255;
+    }
+  }
+  context.putImageData(image, 0, 0);
+  const texture = new THREE.CanvasTexture(grainCanvas);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(7, 7);
+  texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return texture;
+}
+
+const leatherGrain = makeLeatherGrain();
 const leatherMaterials = [];
-const leather = new THREE.MeshPhysicalMaterial({ color: 0x741f2d, roughness: .72, metalness: 0, clearcoat: .08, clearcoatRoughness: .8 });
-const leatherEdge = new THREE.MeshStandardMaterial({ color: 0x3c0e17, roughness: .88 });
+const leather = new THREE.MeshPhysicalMaterial({ color: 0x741f2d, roughness: .7, metalness: 0, clearcoat: .1, clearcoatRoughness: .78, bumpMap: leatherGrain, bumpScale: .055, roughnessMap: leatherGrain });
+const leatherEdge = new THREE.MeshStandardMaterial({ color: 0x3c0e17, roughness: .86, bumpMap: leatherGrain, bumpScale: .035 });
 leatherMaterials.push(leather, leatherEdge);
-const chrome = new THREE.MeshPhysicalMaterial({ color: 0xf0f2f3, roughness: .2, metalness: .58, clearcoat: 1, clearcoatRoughness: .08 });
+const chrome = new THREE.MeshPhysicalMaterial({ color: 0xf5f7f8, roughness: .14, metalness: .92, clearcoat: 1, clearcoatRoughness: .05, envMapIntensity: 1.45 });
 const darkMetal = new THREE.MeshStandardMaterial({ color: 0x2b2927, roughness: .28, metalness: .82 });
 const inner = new THREE.MeshStandardMaterial({ color: 0x21171a, roughness: .92 });
 const deviceMat = new THREE.MeshPhysicalMaterial({ color: 0x161718, roughness: .38, metalness: .55, clearcoat: .5 });
 const screenMat = new THREE.MeshPhysicalMaterial({ color: 0x48515c, roughness: .12, metalness: .25, clearcoat: 1 });
+const cableMaterial = new THREE.MeshStandardMaterial({ color: 0x191817, roughness: .78, metalness: .06, bumpMap: leatherGrain, bumpScale: .018 });
+const cableHighlight = new THREE.MeshStandardMaterial({ color: 0xff7a55, roughness: .5, metalness: .02, emissive: 0x351006, emissiveIntensity: .7 });
 
 function shadow(mesh) {
   mesh.castShadow = true;
@@ -163,7 +219,78 @@ function seam(x1, y1, z1, x2, y2, z2) {
   return cylinderBetween([x1,y1,z1],[x2,y2,z2],.035,new THREE.MeshStandardMaterial({ color:0xc26c79, roughness:.8 }),8);
 }
 basket.add(seam(-6.75,4.52,3.02,6.75,4.52,3.02), seam(-6.75,4.52,-3.02,6.75,4.52,-3.02));
+const basketVisualMaterials = [];
+basket.traverse(child => {
+  if (!child.isMesh) return;
+  child.material = child.material.clone();
+  child.material.userData.baseOpacity = child.material.opacity;
+  basketVisualMaterials.push(child.material);
+});
 product.add(basket);
+
+function cableTube(points, radius = .065, material = cableMaterial) {
+  const curve = new THREE.CatmullRomCurve3(points.map(point => new THREE.Vector3(...point)), false, 'centripetal');
+  return shadow(new THREE.Mesh(new THREE.TubeGeometry(curve, 72, radius, 10, false), material));
+}
+
+const cordSystem = new THREE.Group();
+cordSystem.name = 'Hidden cord-management system';
+
+// A leather-covered raceway lives below the basket floor and hides the charging hub.
+const raceway = roundedBox(11.8, .62, 1.1, .28, leather);
+raceway.position.set(0, -4.84, -1.65);
+cordSystem.add(raceway);
+[-4.9, -1.65, 1.65, 4.9].forEach(x => {
+  const snap = new THREE.Mesh(new THREE.SphereGeometry(.095, 14, 9), darkMetal);
+  snap.scale.y = .35;
+  snap.position.set(x, -4.48, -1.15);
+  cordSystem.add(snap);
+});
+
+// Four rubber-lined pass-throughs keep every device cable inside the silhouette.
+[-4.8, -1.6, 1.6, 4.8].forEach(x => {
+  const grommet = new THREE.Mesh(new THREE.TorusGeometry(.25, .075, 10, 28), darkMetal);
+  grommet.rotation.x = Math.PI / 2;
+  grommet.position.set(x, -4.48, 1.9);
+  cordSystem.add(grommet);
+});
+
+// Overlapping back flap: cords can enter from either end without exposing the hub.
+const entryFlap = roundedBox(4.5, 1.05, .18, .2, leather);
+entryFlap.position.set(0, -3.55, -3.02);
+entryFlap.rotation.z = -.06;
+cordSystem.add(entryFlap);
+[-1.85, 1.85].forEach(x => {
+  const magnet = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, .05, 18), darkMetal);
+  magnet.rotation.x = Math.PI / 2;
+  magnet.position.set(x, -3.55, -3.14);
+  cordSystem.add(magnet);
+});
+
+const routedCables = [
+  [[-4.65, .2, 2.72], [-4.7, -2.1, 2.35], [-4.8, -4.1, 1.9], [-4.15, -4.72, -.95]],
+  [[2.75, -.25, 2.72], [2.75, -2.5, 2.3], [1.6, -4.1, 1.9], [1.2, -4.72, -.95]],
+  [[0, 3.5, 2.7], [.4, 1.2, 2.25], [-1.6, -4.05, 1.9], [-1.15, -4.72, -.95]],
+  [[3.3, -4.18, -.2], [3.2, -4.58, -.65], [2.6, -4.72, -1.1]],
+  [[-4.2, -4.72, -1.1], [-6.3, -4.72, -1.5], [-7.4, -4.4, -3.15]],
+];
+routedCables.forEach((points, index) => {
+  const cable = cableTube(points, index === 4 ? .085 : .06);
+  cable.userData.isRoutedCable = true;
+  cordSystem.add(cable);
+});
+
+// A removable buttoned sleeve carries the outgoing bundle up the back rail.
+const verticalSleeve = roundedBox(.72, 5.1, .2, .2, leather);
+verticalSleeve.position.set(-6.55, -1.4, -3.05);
+cordSystem.add(verticalSleeve);
+[-2.8, -.95, .9].forEach(y => {
+  const button = new THREE.Mesh(new THREE.SphereGeometry(.1, 14, 9), darkMetal);
+  button.scale.z = .4;
+  button.position.set(-6.55, y, -3.18);
+  cordSystem.add(button);
+});
+product.add(cordSystem);
 
 const modules = new Map();
 function registerModule(id, group, base, exploded) {
@@ -171,6 +298,9 @@ function registerModule(id, group, base, exploded) {
   group.position.set(...base);
   group.userData.base = new THREE.Vector3(...base);
   group.userData.exploded = new THREE.Vector3(...exploded);
+  group.userData.home = new THREE.Vector3(...base);
+  group.userData.explodedOffset = new THREE.Vector3(...exploded).sub(new THREE.Vector3(...base));
+  group.userData.moduleId = id;
   modules.set(id, group);
   product.add(group);
 }
@@ -255,7 +385,118 @@ const portCable = new THREE.CatmullRomCurve3([new THREE.Vector3(-2,-4.5,-1),new 
 charging.add(new THREE.Mesh(new THREE.TubeGeometry(portCable,60,.07,10,false),darkMetal));
 registerModule('charging',charging,[0,0,0],[0,-1.4,-1.2]);
 
-const states = { exploded:false, autoRotate:false };
+const dragProfiles = {
+  phone: { plane:'z', axes:['x','y'], limits:{ x:[-11,11], y:[-7,8] }, dock:{ x:[-7.2,7.2], y:[-4.6,4.9] } },
+  tablet: { plane:'z', axes:['x','y'], limits:{ x:[-11,11], y:[-7,8] }, dock:{ x:[-7.2,7.2], y:[-4.6,4.9] } },
+  'small-tech': { plane:'z', axes:['x','y'], limits:{ x:[-11,11], y:[-7,8] }, dock:{ x:[-7.2,7.2], y:[-4.6,4.9] } },
+  'cable-wraps': { plane:'y', axes:['x','z'], limits:{ x:[-10,10], z:[-7,7] }, dock:{ x:[-7.3,7.3], z:[-3.2,3.2] } },
+  'headphone-hook': { plane:'x', axes:['y','z'], limits:{ y:[-7,8], z:[-7,7] }, dock:{ y:[-4.8,5.4], z:[-3.8,3.8] } },
+  charging: { plane:'y', axes:['x','z'], limits:{ x:[-10,10], z:[-7,7] }, dock:{ x:[-6.7,6.7], z:[-2.8,2.8] } },
+};
+modules.forEach((group, id) => { group.userData.dragProfile = dragProfiles[id]; });
+
+const states = { exploded:false, autoRotate:false, cordView:false };
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+const dragPlane = new THREE.Plane();
+const dragPoint = new THREE.Vector3();
+let activeDrag = null;
+let hoveredModule = null;
+
+function moduleFromObject(object) {
+  let current = object;
+  while (current && current !== product) {
+    if (current.userData.moduleId) return current;
+    current = current.parent;
+  }
+  return null;
+}
+
+function updatePointer(event) {
+  const rect = canvas.getBoundingClientRect();
+  pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+}
+
+function worldDragPlane(group) {
+  const profile = group.userData.dragProfile;
+  const normal = new THREE.Vector3(profile.plane === 'x' ? 1 : 0, profile.plane === 'y' ? 1 : 0, profile.plane === 'z' ? 1 : 0);
+  normal.transformDirection(product.matrixWorld);
+  const point = product.localToWorld(group.position.clone());
+  dragPlane.setFromNormalAndCoplanarPoint(normal, point);
+}
+
+function isDocked(group) {
+  const { axes, dock } = group.userData.dragProfile;
+  return axes.every(axis => group.position[axis] >= dock[axis][0] && group.position[axis] <= dock[axis][1]);
+}
+
+function setDragStatus(group) {
+  const status = document.getElementById('status');
+  const label = group.name.replaceAll('-', ' ');
+  status.textContent = `${label[0].toUpperCase()}${label.slice(1)} ${isDocked(group) ? 'docked' : 'detached'} — drag to reposition.`;
+}
+
+function startModuleDrag(event) {
+  updatePointer(event);
+  const hits = raycaster.intersectObjects([...modules.values()].filter(group => group.visible), true);
+  const group = hits.length ? moduleFromObject(hits[0].object) : null;
+  if (!group) return false;
+  if (states.exploded) {
+    states.exploded = false;
+    document.getElementById('explode').checked = false;
+  }
+  product.updateMatrixWorld(true);
+  worldDragPlane(group);
+  if (!raycaster.ray.intersectPlane(dragPlane, dragPoint)) return false;
+  const localPoint = product.worldToLocal(dragPoint.clone());
+  activeDrag = {
+    group,
+    pointerId:event.pointerId,
+    offset:group.position.clone().sub(localPoint),
+  };
+  controls.enabled = false;
+  states.autoRotate = false;
+  document.getElementById('auto-rotate').checked = false;
+  canvas.classList.add('dragging');
+  canvas.setPointerCapture?.(event.pointerId);
+  setDragStatus(group);
+  event.preventDefault();
+  return true;
+}
+
+canvas.addEventListener('pointerdown', event => startModuleDrag(event));
+canvas.addEventListener('pointermove', event => {
+  updatePointer(event);
+  if (activeDrag) {
+    if (!raycaster.ray.intersectPlane(dragPlane, dragPoint)) return;
+    const localPoint = product.worldToLocal(dragPoint.clone()).add(activeDrag.offset);
+    const { group } = activeDrag;
+    const { axes, limits } = group.userData.dragProfile;
+    axes.forEach(axis => { group.position[axis] = THREE.MathUtils.clamp(localPoint[axis], limits[axis][0], limits[axis][1]); });
+    group.userData.base.copy(group.position);
+    group.userData.exploded.copy(group.position).add(group.userData.explodedOffset);
+    setDragStatus(group);
+    return;
+  }
+  const hits = raycaster.intersectObjects([...modules.values()].filter(group => group.visible), true);
+  hoveredModule = hits.length ? moduleFromObject(hits[0].object) : null;
+  canvas.classList.toggle('module-hover', Boolean(hoveredModule));
+});
+
+function endModuleDrag(event) {
+  if (!activeDrag) return;
+  setDragStatus(activeDrag.group);
+  activeDrag = null;
+  controls.enabled = true;
+  canvas.classList.remove('dragging');
+  canvas.releasePointerCapture?.(event.pointerId);
+}
+canvas.addEventListener('pointerup', endModuleDrag);
+canvas.addEventListener('pointercancel', endModuleDrag);
+canvas.addEventListener('pointerleave', event => { if (activeDrag && event.buttons === 0) endModuleDrag(event); });
+
 function setExploded(on) {
   states.exploded = on;
 }
@@ -295,7 +536,33 @@ document.querySelectorAll('.swatch').forEach(button => {
 });
 
 document.getElementById('explode').addEventListener('change', event => setExploded(event.target.checked));
+document.getElementById('cord-view').addEventListener('change', event => {
+  states.cordView = event.target.checked;
+  basketVisualMaterials.forEach(material => {
+    material.transparent = states.cordView;
+    material.opacity = states.cordView ? .2 : (material.userData.baseOpacity ?? 1);
+    material.depthWrite = !states.cordView;
+    material.needsUpdate = true;
+  });
+  cordSystem.traverse(child => {
+    if (child.isMesh && child.userData.isRoutedCable) child.material = states.cordView ? cableHighlight : cableMaterial;
+  });
+  document.getElementById('status').textContent = states.cordView
+    ? 'Cord routing revealed: grommets feed the covered raceway, magnetic flap, and buttoned exit sleeve.'
+    : 'Cord routing concealed inside the leather body.';
+});
 document.getElementById('auto-rotate').addEventListener('change', event => { states.autoRotate = event.target.checked; });
+
+document.getElementById('reset-layout').addEventListener('click', () => {
+  states.exploded = false;
+  document.getElementById('explode').checked = false;
+  modules.forEach(group => {
+    group.userData.base.copy(group.userData.home);
+    group.userData.exploded.copy(group.userData.home).add(group.userData.explodedOffset);
+    group.position.copy(group.userData.home);
+  });
+  document.getElementById('status').textContent = 'Every module returned to its original dock.';
+});
 
 const views = {
   iso: [21,14,22],

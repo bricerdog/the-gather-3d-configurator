@@ -16,7 +16,9 @@ button { color: inherit; }
 
 .app { display: grid; grid-template-columns: minmax(0, 1fr) min(31rem, 38vw); width: 100vw; height: 100dvh; }
 .stage { position: relative; min-width: 0; overflow: hidden; background: radial-gradient(circle at 50% 36%, #453f37 0, #28231d 42%, #151310 100%); }
-#model-canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+#model-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#model-canvas.dragging { cursor: grabbing; }
+#model-canvas.module-hover { cursor: move; }
 .stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, rgba(255,255,255,.035), transparent 35%, rgba(0,0,0,.12)); }
 
 .brand { position: absolute; z-index: 2; top: 1.5rem; left: 1.5rem; display: flex; align-items: center; gap: .9rem; }
@@ -41,6 +43,7 @@ button { color: inherit; }
 .section-title h3 { margin: 0; font-size: .78rem; letter-spacing: .11em; text-transform: uppercase; }
 .section-title > span { color: var(--muted); font-size: .78rem; }
 .text-button { border: 0; padding: 0; color: #c77b86; background: transparent; font-size: .75rem; cursor: pointer; }
+.control-note { margin: -.25rem 0 .85rem; color: #958b80; font-size: .72rem; line-height: 1.5; }
 
 .swatches { display: flex; gap: .7rem; }
 .swatch { width: 2.2rem; height: 2.2rem; padding: 0; border: 2px solid transparent; border-radius: 50%; background: var(--swatch); box-shadow: inset 0 0 0 1px rgba(255,255,255,.15); cursor: pointer; }
@@ -71,7 +74,7 @@ button { color: inherit; }
 .actions button { min-height: 2.8rem; border-radius: .55rem; font-size: .75rem; font-weight: 800; cursor: pointer; }
 .primary { border: 1px solid #8d2a3b; background: #7a2433; }
 .secondary { border: 1px solid var(--line); padding-inline: 1rem; background: transparent; }
-.actions .secondary { grid-column: 1 / -1; min-height: 2.25rem; }
+.actions .secondary { min-height: 2.25rem; }
 .status { min-height: 1rem; margin: .65rem 0 0; color: #8d8378; font-size: .67rem; }
 
 @media (max-width: 860px) {

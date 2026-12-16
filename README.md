@@ -13,7 +13,10 @@ Interactive first-pass 3D concept translated from Sophia's notebook sketches.
   - Buttoned cable wraps
   - Headphone hook
   - Hidden charging hub and wireless pad
+- Direct 3D dragging with constrained attachment planes, detach/re-dock behavior, and layout reset
 - Animated exploded view
+- Cord-routing inspection mode with four grommets, covered underside raceway, magnetic rear entry flap, buttoned exit sleeve, and highlighted cable paths
+- Procedural leather grain and studio-reflected chrome materials
 - GLB export for Blender, Shapr3D, and common 3D viewers
 - USDZ export for iPhone/iPad Quick Look
 

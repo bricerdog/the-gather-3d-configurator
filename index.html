@@ -30,7 +30,7 @@
         <button class="view-button" data-view="top">Top</button>
       </div>
       <div class="stage-help">
-        <span>Drag to rotate</span><span>Scroll to zoom</span><span>Right-drag to pan</span>
+        <span>Drag an accessory to move it</span><span>Drag empty space to rotate</span><span>Scroll to zoom</span>
       </div>
       <div class="loading" id="loading">Building concept model…</div>
     </section>
@@ -60,6 +60,7 @@
           <h3>Modular add-ons</h3>
           <button class="text-button" id="toggle-all">Remove all</button>
         </div>
+        <p class="control-note">Drag any accessory directly on the model. Pull it beyond the organizer to detach it; bring it back to re-dock.</p>
         <div class="module-list">
           <label><input type="checkbox" data-module="phone" checked><span><b>Phone pocket</b><small>Magnetic exterior sleeve</small></span></label>
           <label><input type="checkbox" data-module="tablet" checked><span><b>Tablet / laptop sleeve</b><small>Wide hanging pocket</small></span></label>
@@ -72,6 +73,7 @@
 
       <section class="control-section compact-controls">
         <label class="switch-row"><span><b>Exploded view</b><small>See how modules attach</small></span><input type="checkbox" id="explode"><i></i></label>
+        <label class="switch-row"><span><b>Cord routing view</b><small>Reveal grommets, channels + cables</small></span><input type="checkbox" id="cord-view"><i></i></label>
         <label class="switch-row"><span><b>Auto rotate</b><small>Slow showroom turntable</small></span><input type="checkbox" id="auto-rotate"><i></i></label>
       </section>
 
@@ -85,6 +87,7 @@
       <div class="actions">
         <button class="primary" id="download-glb">Download 3D model (.glb)</button>
         <button class="primary" id="download-usdz">Download for iPhone (.usdz)</button>
+        <button class="secondary" id="reset-layout">Reset module layout</button>
         <button class="secondary" id="reset-view">Reset camera</button>
       </div>
       <p class="status" id="status" role="status">Model ready.</p>
