@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#171410">
+  <meta name="description" content="Interactive 3D concept model for Sophia's modular leather desktop tech organizer.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23741f2d'/%3E%3Cpath d='M17 19h30v26H17z' fill='none' stroke='%23f0e9dd' stroke-width='5'/%3E%3C/svg%3E">
+  <title>Modular Tech Organizer — 3D Concept</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="importmap">
+    {"imports":{"three":"./vendor/three.module.js"}}
+  </script>
+</head>
+<body>
+  <main class="app">
+    <section class="stage" aria-label="Interactive 3D product model">
+      <canvas id="model-canvas"></canvas>
+      <header class="brand">
+        <span class="brand-mark">S / 01</span>
+        <div>
+          <p>Desktop object study</p>
+          <h1>The Gather</h1>
+        </div>
+      </header>
+      <div class="view-controls" role="group" aria-label="Camera views">
+        <button class="view-button active" data-view="iso">Perspective</button>
+        <button class="view-button" data-view="front">Front</button>
+        <button class="view-button" data-view="side">Side</button>
+        <button class="view-button" data-view="top">Top</button>
+      </div>
+      <div class="stage-help">
+        <span>Drag to rotate</span><span>Scroll to zoom</span><span>Right-drag to pan</span>
+      </div>
+      <div class="loading" id="loading">Building concept model…</div>
+    </section>
+
+    <aside class="panel">
+      <div class="panel-head">
+        <p class="eyebrow">Interactive concept model</p>
+        <h2>A home for the tech<br>that lives on your desk.</h2>
+        <p class="intro">A chrome-framed, oxblood leather organizer inspired by classic magazine racks. Every add-on uses the same leather so the system reads as one object.</p>
+      </div>
+
+      <section class="control-section">
+        <div class="section-title">
+          <h3>Leather finish</h3>
+          <span id="finish-name">Oxblood</span>
+        </div>
+        <div class="swatches" role="radiogroup" aria-label="Leather finish">
+          <button class="swatch active" data-color="#741f2d" data-name="Oxblood" style="--swatch:#741f2d" aria-label="Oxblood" aria-checked="true" role="radio"></button>
+          <button class="swatch" data-color="#9a4f2d" data-name="Saddle" style="--swatch:#9a4f2d" aria-label="Saddle" aria-checked="false" role="radio"></button>
+          <button class="swatch" data-color="#171513" data-name="Black" style="--swatch:#171513" aria-label="Black" aria-checked="false" role="radio"></button>
+          <button class="swatch" data-color="#b79873" data-name="Mushroom" style="--swatch:#b79873" aria-label="Mushroom" aria-checked="false" role="radio"></button>
+        </div>
+      </section>
+
+      <section class="control-section">
+        <div class="section-title">
+          <h3>Modular add-ons</h3>
+          <button class="text-button" id="toggle-all">Remove all</button>
+        </div>
+        <div class="module-list">
+          <label><input type="checkbox" data-module="phone" checked><span><b>Phone pocket</b><small>Magnetic exterior sleeve</small></span></label>
+          <label><input type="checkbox" data-module="tablet" checked><span><b>Tablet / laptop sleeve</b><small>Wide hanging pocket</small></span></label>
+          <label><input type="checkbox" data-module="small-tech" checked><span><b>Small-tech stack</b><small>Earbuds + watch modules</small></span></label>
+          <label><input type="checkbox" data-module="cable-wraps" checked><span><b>Cable wraps</b><small>Buttoned rail sleeves</small></span></label>
+          <label><input type="checkbox" data-module="headphone-hook" checked><span><b>Headphone hook</b><small>Chrome end-frame hook</small></span></label>
+          <label><input type="checkbox" data-module="charging" checked><span><b>Charging dock</b><small>Hidden hub + wireless pad</small></span></label>
+        </div>
+      </section>
+
+      <section class="control-section compact-controls">
+        <label class="switch-row"><span><b>Exploded view</b><small>See how modules attach</small></span><input type="checkbox" id="explode"><i></i></label>
+        <label class="switch-row"><span><b>Auto rotate</b><small>Slow showroom turntable</small></span><input type="checkbox" id="auto-rotate"><i></i></label>
+      </section>
+
+      <section class="specs">
+        <div><span>W</span><strong>15.5 in</strong></div>
+        <div><span>D</span><strong>8 in</strong></div>
+        <div><span>H</span><strong>11.5 in</strong></div>
+        <p>First-pass dimensions based on the notebook proportions. All geometry is editable in the source model.</p>
+      </section>
+
+      <div class="actions">
+        <button class="primary" id="download-glb">Download 3D model (.glb)</button>
+        <button class="primary" id="download-usdz">Download for iPhone (.usdz)</button>
+        <button class="secondary" id="reset-view">Reset camera</button>
+      </div>
+      <p class="status" id="status" role="status">Model ready.</p>
+    </aside>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
