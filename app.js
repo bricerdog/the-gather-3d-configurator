@@ -221,25 +221,54 @@ function createLeatherSling() {
   mesh.name = 'Soft continuous leather sling';
   basket.add(mesh);
 
+  // Close the two short ends so the holder reads as one finished leather
+  // vessel rather than an open hammock. Each cap follows the same curved
+  // sling profile and meets the body beneath the full-width rail folds.
+  [-halfWidth, halfWidth].forEach(x => {
+    const centerY = profile.reduce((sum, point) => sum + point[0], 0) / profile.length;
+    const centerZ = profile.reduce((sum, point) => sum + point[1], 0) / profile.length;
+    const capPositions = [x, centerY, centerZ];
+    profile.forEach(([y,z]) => capPositions.push(x,y,z));
+    const capIndices = [];
+    for (let i = 0; i < profile.length - 1; i++) capIndices.push(0,i+1,i+2);
+    capIndices.push(0,profile.length,1);
+    const capGeometry = new THREE.BufferGeometry();
+    capGeometry.setAttribute('position',new THREE.Float32BufferAttribute(capPositions,3));
+    capGeometry.setIndex(capIndices);
+    capGeometry.computeVertexNormals();
+    const capMaterial = leather.clone();
+    capMaterial.side = THREE.DoubleSide;
+    const cap = shadow(new THREE.Mesh(capGeometry,capMaterial));
+    cap.name = x < 0 ? 'Closed left leather end' : 'Closed right leather end';
+    basket.add(cap);
+  });
+
   [-halfWidth, halfWidth].forEach(x => {
     const edgeCurve = new THREE.CatmullRomCurve3(profile.map(([y,z]) => new THREE.Vector3(x,y,z)), false, 'centripetal');
     basket.add(shadow(new THREE.Mesh(new THREE.TubeGeometry(edgeCurve, 100, .075, 8, false), leatherEdge)));
   });
-}
-createLeatherSling();
 
-function railWrap(x, z, width) {
-  const wrap = shadow(new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,width,28,1,true), leather));
+  return halfWidth;
+}
+const slingHalfWidth = createLeatherSling();
+
+function railWrap(z) {
+  const width = slingHalfWidth * 2;
+  const x = 0;
+  const wrap = shadow(new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,width,28,1,false), leather));
   wrap.rotation.z = Math.PI / 2;
   wrap.position.set(x,5.5,z);
+  wrap.name = z > 0 ? 'Full-width front rail fold' : 'Full-width rear rail fold';
   basket.add(wrap);
   const flap = roundedBox(width,.78,.16,.12,leather);
   flap.position.set(x,5.03,z + (z > 0 ? -.04 : .04));
+  flap.name = 'Continuous leather rail flap';
   basket.add(flap);
   const seamLine = cylinderBetween([x-width/2+.16,4.72,z+(z>0?.1:-.1)],[x+width/2-.16,4.72,z+(z>0?.1:-.1)],.025,new THREE.MeshStandardMaterial({color:0xc36f77,roughness:.9}),6);
   basket.add(seamLine);
 }
-[-4.45,4.45].forEach(x => { railWrap(x,2.45,4.5); railWrap(x,-2.45,4.5); });
+railWrap(2.45);
+railWrap(-2.45);
 
 const basketVisualMaterials = [];
 basket.traverse(child => {
